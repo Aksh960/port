@@ -368,6 +368,14 @@ function ProjectViewer({ project, onClose }: { project: Project; onClose: () => 
                     preload="metadata"
                     playsInline
                     className="w-full h-auto"
+                    onPlay={(e) => {
+                      const videos = document.querySelectorAll("video");
+                      videos.forEach((video) => {
+                        if (video !== e.target) {
+                          video.pause();
+                        }
+                      });
+                    }}
                   />
                 </motion.div>
               ))}
