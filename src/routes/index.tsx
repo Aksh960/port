@@ -40,7 +40,7 @@ type Project = {
 const projects: Project[] = [
   {
     id: "01",
-    title: "LOWERTHIRD",
+    title: "AURA JEWELS",
     subtitle: "Jewellery Brand",
     category: "PHOTOGRAPHY · SOCIAL MEDIA",
     year: "2026",
@@ -49,7 +49,7 @@ const projects: Project[] = [
     tools: ["Camera", "Lightroom", "Photoshop", "Figma"],
     images: Array.from({length: 9}, (_, i) => `/ASSETS/Graphics/Jwelary Brand/${i+1}.jpg`),
     role: "Photographer / Designer",
-    client: "LowerThird",
+    client: "Aura Jewels",
     color: "oklch(0.78 0.18 65)",
   },
   {
