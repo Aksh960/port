@@ -92,7 +92,7 @@ export const getPublicProjects = createServerFn({ method: "GET" }).handler(async
 });
 
 export const submitClientBrief = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (input: {
       name: string;
       brand?: string;
@@ -131,7 +131,7 @@ export const submitClientBrief = createServerFn({ method: "POST" })
   });
 
 export const unlockVault = createServerFn({ method: "POST" })
-  .inputValidator((input: { pin: string }) => input)
+  .validator((input: { pin: string }) => input)
   .handler(async ({ data }) => {
     const ok = await verifyServerPin(data.pin);
     if (!ok) return { ok: false as const, clients: [] as ClientRecord[], projects: null as Project[] | null };
@@ -152,7 +152,7 @@ export const unlockVault = createServerFn({ method: "POST" })
   });
 
 export const saveClientServer = createServerFn({ method: "POST" })
-  .inputValidator((input: { pin: string; client: ClientRecord }) => input)
+  .validator((input: { pin: string; client: ClientRecord }) => input)
   .handler(async ({ data }) => {
     const ok = await verifyServerPin(data.pin);
     if (!ok) throw new Error("Unauthorized");
@@ -178,7 +178,7 @@ export const saveClientServer = createServerFn({ method: "POST" })
   });
 
 export const deleteClientServer = createServerFn({ method: "POST" })
-  .inputValidator((input: { pin: string; id: string }) => input)
+  .validator((input: { pin: string; id: string }) => input)
   .handler(async ({ data }) => {
     const ok = await verifyServerPin(data.pin);
     if (!ok) throw new Error("Unauthorized");
@@ -191,7 +191,7 @@ export const deleteClientServer = createServerFn({ method: "POST" })
   });
 
 export const saveProjectsServer = createServerFn({ method: "POST" })
-  .inputValidator((input: { pin: string; projects: Project[] }) => input)
+  .validator((input: { pin: string; projects: Project[] }) => input)
   .handler(async ({ data }) => {
     const ok = await verifyServerPin(data.pin);
     if (!ok) throw new Error("Unauthorized");
@@ -210,7 +210,7 @@ export const saveProjectsServer = createServerFn({ method: "POST" })
   });
 
 export const resetProjectsServer = createServerFn({ method: "POST" })
-  .inputValidator((input: { pin: string }) => input)
+  .validator((input: { pin: string }) => input)
   .handler(async ({ data }) => {
     const ok = await verifyServerPin(data.pin);
     if (!ok) throw new Error("Unauthorized");
@@ -223,7 +223,7 @@ export const resetProjectsServer = createServerFn({ method: "POST" })
   });
 
 export const changePinServer = createServerFn({ method: "POST" })
-  .inputValidator((input: { currentPin: string; newPin: string }) => input)
+  .validator((input: { currentPin: string; newPin: string }) => input)
   .handler(async ({ data }) => {
     const ok = await verifyServerPin(data.currentPin);
     if (!ok) return { ok: false, error: "Current PIN is incorrect." };
