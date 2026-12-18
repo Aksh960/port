@@ -15,6 +15,7 @@ import {
   saveClients,
   saveStoredProjects,
 } from "@/lib/vault-storage";
+import { getPublicProjects, submitClientBrief } from "@/lib/vault-server";
 
 
 
@@ -564,6 +565,16 @@ function Index() {
     setProjects(stored);
     hydrateProjectMedia(stored).then(setProjects).catch(() => {});
     setClients(loadClients());
+
+    getPublicProjects()
+      .then((res) => {
+        if (res.projects?.length) {
+          setProjects(res.projects);
+          saveStoredProjects(res.projects);
+          hydrateProjectMedia(res.projects).then(setProjects).catch(() => {});
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -594,25 +605,48 @@ function Index() {
     saveClients(next);
   };
 
-  const handleInquirySubmit = (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inquiryForm.name.trim()) return;
     const isEmail = inquiryForm.contact.includes("@");
+    const email = isEmail ? inquiryForm.contact.trim() : "";
+    const phone = !isEmail ? inquiryForm.contact.trim() : "";
+
+    let createdId = `cl_${Date.now()}`;
+    let createdAt = new Date().toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+    try {
+      const res = await submitClientBrief({
+        data: {
+          name: inquiryForm.name.trim(),
+          brand: inquiryForm.brand.trim(),
+          email,
+          phone,
+          projectType: inquiryForm.projectType,
+          notes: inquiryForm.notes.trim(),
+        },
+      });
+      if (res.id) createdId = res.id;
+      if (res.createdAt) createdAt = res.createdAt;
+    } catch {
+      // Fallback to local state if server env is not yet configured
+    }
+
     const newClient: ClientRecord = {
-      id: `cl_${Date.now()}`,
+      id: createdId,
       name: inquiryForm.name.trim(),
       brand: inquiryForm.brand.trim(),
-      email: isEmail ? inquiryForm.contact.trim() : "",
-      phone: !isEmail ? inquiryForm.contact.trim() : "",
+      email,
+      phone,
       projectType: inquiryForm.projectType,
       budget: "",
       status: "Lead",
       notes: inquiryForm.notes.trim(),
-      createdAt: new Date().toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
+      createdAt,
     };
     handleSaveClients([newClient, ...clients]);
     setInquiryForm({ name: "", brand: "", contact: "", projectType: "Video Editing", notes: "" });

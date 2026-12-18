@@ -23,9 +23,15 @@ import {
   deleteMediaBlob,
   getMediaBlobUrl,
   saveMediaBlob,
-  updatePin,
-  verifyPin,
 } from "@/lib/vault-storage";
+import {
+  changePinServer,
+  deleteClientServer,
+  resetProjectsServer,
+  saveClientServer,
+  saveProjectsServer,
+  unlockVault,
+} from "@/lib/vault-server";
 
 type OwnerVaultProps = {
   open: boolean;
@@ -58,6 +64,8 @@ export function OwnerVault({
   onSaveClients,
 }: OwnerVaultProps) {
   const [unlocked, setUnlocked] = useState(false);
+  const [sessionPin, setSessionPin] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [activeTab, setActiveTab] = useState<VaultTab>("clients");
@@ -102,15 +110,28 @@ export function OwnerVault({
 
   const handleUnlock = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!pinInput.trim()) return;
-    const ok = await verifyPin(pinInput.trim());
-    if (ok) {
-      setUnlocked(true);
-      setPinError("");
-      setPinInput("");
-    } else {
-      setPinError("Incorrect PIN. Try again.");
-      setPinInput("");
+    const candidate = pinInput.trim();
+    if (!candidate || unlocking) return;
+    setUnlocking(true);
+    setPinError("");
+    try {
+      const res = await unlockVault({ data: { pin: candidate } });
+      if (res.ok) {
+        setSessionPin(candidate);
+        setUnlocked(true);
+        setPinInput("");
+        onSaveClients(res.clients);
+        if (res.projects?.length) {
+          onSaveProjects(res.projects);
+        }
+      } else {
+        setPinError("Incorrect PIN. Try again.");
+        setPinInput("");
+      }
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : "Failed to connect to server.");
+    } finally {
+      setUnlocking(false);
     }
   };
 
@@ -153,35 +174,42 @@ export function OwnerVault({
     setShowClientForm(true);
   };
 
-  const saveClientForm = (e: React.FormEvent) => {
+  const saveClientForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientDraft.name.trim()) return;
+    const record: ClientRecord = editingClient
+      ? { ...editingClient, ...clientDraft }
+      : {
+          id: `cl_${Date.now()}`,
+          createdAt: new Date().toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
+          ...clientDraft,
+        };
+
     if (editingClient) {
-      onSaveClients(
-        clients.map((c) => (c.id === editingClient.id ? { ...c, ...clientDraft } : c))
-      );
+      onSaveClients(clients.map((c) => (c.id === editingClient.id ? record : c)));
     } else {
-      const created: ClientRecord = {
-        id: `cl_${Date.now()}`,
-        createdAt: new Date().toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        ...clientDraft,
-      };
-      onSaveClients([created, ...clients]);
+      onSaveClients([record, ...clients]);
     }
     setShowClientForm(false);
     setEditingClient(null);
+    await saveClientServer({ data: { pin: sessionPin, client: record } }).catch(() => {});
   };
 
-  const updateClientStatus = (id: string, status: ClientStatus) => {
+  const updateClientStatus = async (id: string, status: ClientStatus) => {
+    const updated = clients.find((c) => c.id === id);
     onSaveClients(clients.map((c) => (c.id === id ? { ...c, status } : c)));
+    if (updated) {
+      await saveClientServer({ data: { pin: sessionPin, client: { ...updated, status } } }).catch(() => {});
+    }
   };
 
-  const deleteClient = (id: string) => {
+  const deleteClient = async (id: string) => {
     onSaveClients(clients.filter((c) => c.id !== id));
+    await deleteClientServer({ data: { pin: sessionPin, id } }).catch(() => {});
   };
 
   const filteredClients = clients.filter((c) => {
@@ -276,26 +304,28 @@ export function OwnerVault({
     });
   };
 
-  const saveProjectForm = (e: React.FormEvent) => {
+  const saveProjectForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProject || !editingProject.title.trim()) return;
-    if (isCreatingProject) {
-      onSaveProjects([editingProject, ...projects]);
-    } else {
-      onSaveProjects(projects.map((p) => (p.id === editingProject.id ? editingProject : p)));
-    }
+    const next = isCreatingProject
+      ? [editingProject, ...projects]
+      : projects.map((p) => (p.id === editingProject.id ? editingProject : p));
+    onSaveProjects(next);
     setEditingProject(null);
     setIsCreatingProject(false);
+    await saveProjectsServer({ data: { pin: sessionPin, projects: next } }).catch(() => {});
   };
 
-  const toggleFeatured = (id: string) => {
-    onSaveProjects(
-      projects.map((p) => (p.id === id ? { ...p, featured: !p.featured } : p))
-    );
+  const toggleFeatured = async (id: string) => {
+    const next = projects.map((p) => (p.id === id ? { ...p, featured: !p.featured } : p));
+    onSaveProjects(next);
+    await saveProjectsServer({ data: { pin: sessionPin, projects: next } }).catch(() => {});
   };
 
-  const deleteProject = (id: string) => {
-    onSaveProjects(projects.filter((p) => p.id !== id));
+  const deleteProject = async (id: string) => {
+    const next = projects.filter((p) => p.id !== id);
+    onSaveProjects(next);
+    await saveProjectsServer({ data: { pin: sessionPin, projects: next } }).catch(() => {});
   };
 
   /* ─── PIN Change Handler ─── */
@@ -303,11 +333,6 @@ export function OwnerVault({
   const handleChangePin = async (e: React.FormEvent) => {
     e.preventDefault();
     setPinNotice("");
-    const valid = await verifyPin(currentPin);
-    if (!valid) {
-      setPinNotice("Current PIN is incorrect.");
-      return;
-    }
     if (nextPin.length < 4) {
       setPinNotice("New PIN must be at least 4 digits.");
       return;
@@ -316,11 +341,20 @@ export function OwnerVault({
       setPinNotice("New PIN and confirmation do not match.");
       return;
     }
-    await updatePin(nextPin);
-    setCurrentPin("");
-    setNextPin("");
-    setConfirmPin("");
-    setPinNotice("PIN updated successfully.");
+    try {
+      const res = await changePinServer({ data: { currentPin, newPin: nextPin } });
+      if (!res.ok) {
+        setPinNotice(res.error || "Current PIN is incorrect.");
+        return;
+      }
+      setSessionPin(nextPin);
+      setCurrentPin("");
+      setNextPin("");
+      setConfirmPin("");
+      setPinNotice("PIN updated successfully across all devices.");
+    } catch (err) {
+      setPinNotice(err instanceof Error ? err.message : "Failed to update PIN.");
+    }
   };
 
   return (
@@ -681,7 +715,10 @@ export function OwnerVault({
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={onResetProjects}
+                            onClick={async () => {
+                              onResetProjects();
+                              await resetProjectsServer({ data: { pin: sessionPin } }).catch(() => {});
+                            }}
                             className="inline-flex items-center gap-1.5 border border-border px-3 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground hover:text-foreground"
                           >
                             <RotateCcw className="size-3.5" />
