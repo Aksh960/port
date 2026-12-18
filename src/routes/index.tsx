@@ -1,9 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion, useScroll, useTransform, useMotionValue, useSpring } from "motion/react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Menu, Play, X, Mail, Instagram, Linkedin, Sparkles, Phone } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Lock, Menu, Play, X, Mail, Instagram, Linkedin, Sparkles, Phone } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SmokeBackground } from "@/components/SmokeBackground";
+import { OwnerVault } from "@/components/OwnerVault";
+import {
+  type ClientRecord,
+  type Project,
+  hydrateProjectMedia,
+  loadClients,
+  loadStoredProjects,
+  resetStoredProjects,
+  saveClients,
+  saveStoredProjects,
+} from "@/lib/vault-storage";
 
 
 
@@ -21,120 +32,67 @@ export const Route = createFileRoute("/")(  {
 
 /* ─── Data ─── */
 
-type Project = {
-  id: string;
-  title: string;
-  subtitle: string;
-  category: string;
-  year: string;
-  description: string;
-  thumbnail: string;
-  videoUrls?: string[];
-  tools: string[];
-  images: string[];
-  role: string;
-  client?: string;
-  color: string;
-};
-
-const projects: Project[] = [
+const defaultProjects: Project[] = [
   {
     id: "01",
-    title: "AURA JEWELS",
-    subtitle: "Jewellery Brand",
-    category: "PHOTOGRAPHY · SOCIAL MEDIA",
+    timecode: "00:00:45",
+    title: "Real Estate Reels",
+    subtitle: "Jeswani & Keshav Leela",
+    category: "VIDEO · REAL ESTATE",
+    meta: "REAL ESTATE REEL · 9:16 · 2026",
     year: "2026",
-    description: "Complete product photography and social media design for a traditional Indian jewellery brand. From flat-lay compositions to styled editorial shoots — capturing gold, pearls and heritage in every frame.",
-    thumbnail: "/ASSETS/Graphics/Jwelary Brand/1.jpg",
-    tools: ["Camera", "Lightroom", "Photoshop", "Figma"],
-    images: Array.from({length: 9}, (_, i) => `/ASSETS/Graphics/Jwelary Brand/${i+1}.jpg`),
-    role: "Photographer / Designer",
-    client: "Aura Jewels",
-    color: "oklch(0.78 0.18 65)",
+    shortDesc: "Property walkthrough & architectural showcase reels.",
+    description: "Architectural walkthroughs and talking-head real estate reels crafted for Jeswani Real Estate and Keshav Leela.",
+    thumbnail: "",
+    videoUrls: [
+      "/ASSETS/Videos/Real Estate/JESWANI.mp4",
+      "/ASSETS/Videos/Real Estate/KESHAV LEELA.mp4"
+    ],
+    tools: ["Real Estate Reel", "Color Grade", "Sound Design"],
+    images: [],
+    role: "Video Editor",
+    color: "oklch(0.72 0.16 40)",
+    featured: true,
+    problem: "Property listings needed engaging human-led hooks and clean spatial pacing to hold buyer attention.",
+    whatIDid: "Edited crisp walkthrough cuts, balanced natural/interior lighting in color grade, and layered subtle room ambience.",
+    result: "High-clarity property reels built to drive inquiries and showcase spaces at their best.",
   },
   {
     id: "02",
-    title: "MR HOME INTERIOR",
-    subtitle: "Brand Identity",
-    category: "BRANDING · LOGO",
+    timecode: "00:01:40",
+    title: "Leena & Gaurav",
+    subtitle: "Pre-Wedding Film",
+    category: "VIDEO · PRE-WEDDING",
+    meta: "PRE-WEDDING FILM · 16:9 · 2026",
     year: "2026",
-    description: "Full brand identity for a premium home interiors company. The metallic 3D logo exudes sophistication, placed across real-world mockups to showcase the brand in context.",
-    thumbnail: "/ASSETS/Graphics/MR. Properties/1.jpg",
-    tools: ["Illustrator", "Photoshop", "Blender"],
-    images: Array.from({length: 5}, (_, i) => `/ASSETS/Graphics/MR. Properties/${i+1}.jpg`),
-    role: "Brand Designer",
-    client: "MR Home Interior",
-    color: "oklch(0.65 0.10 260)",
+    shortDesc: "Cinematic pre-wedding highlight & romantic edit.",
+    description: "An intimate, cinematic pre-wedding film capturing candid moments, warm tones, and emotional storytelling for Leena & Gaurav.",
+    thumbnail: "",
+    videoUrls: [
+      "/ASSETS/Videos/pre-wedd/LEENA AND GAURAV.mp4"
+    ],
+    tools: ["Wedding Film", "Color Grade", "Story Edit"],
+    images: [],
+    role: "Video Editor",
+    color: "oklch(0.75 0.15 20)",
+    problem: "Raw couple footage needed an emotional arc, warm filmic tones, and unhurried romantic pacing.",
+    whatIDid: "Selected candid highlights, graded with warm skin-tone curves, and synced cuts to an expressive soundtrack.",
+    result: "A timeless keepsake film balancing intimacy with cinematic polish.",
   },
   {
     id: "03",
-    title: "CIRCADIAN TRIUMPH",
-    subtitle: "Retail Branding",
-    category: "BRANDING · STOREFRONT",
-    year: "2026",
-    description: "Brand identity and storefront visualization for a lifestyle retail brand. Created logo, signage mockups and visual identity guidelines.",
-    thumbnail: "/ASSETS/Graphics/Circadian Triumph/1.jpg",
-    tools: ["Figma", "Illustrator", "Photoshop"],
-    images: Array.from({length: 5}, (_, i) => `/ASSETS/Graphics/Circadian Triumph/${i+1}.jpg`),
-    role: "Brand Designer",
-    client: "Circadian Triumph",
-    color: "oklch(0.72 0.16 160)",
-  },
-  {
-    id: "04",
-    title: "COZY STORE",
-    subtitle: "Store Design",
-    category: "BRANDING · VISUAL IDENTITY",
-    year: "2026",
-    description: "Visual identity and design concept for Cozy Store.",
-    thumbnail: "/ASSETS/Graphics/COZY/1.jpg",
-    tools: ["Figma", "Illustrator"],
-    images: Array.from({length: 5}, (_, i) => `/ASSETS/Graphics/COZY/${i+1}.jpg`),
-    role: "Brand Designer",
-    client: "Cozy Store",
-    color: "oklch(0.65 0.10 260)",
-  },
-  {
-    id: "05",
-    title: "TRADE TALES",
-    subtitle: "Podcast Branding",
-    category: "UI · BRANDING",
-    year: "2026",
-    description: "Visual identity and podcast app UI concept for a finance & trading podcast. Designed the logo, app interface mockup and promotional assets.",
-    thumbnail: "/ASSETS/Graphics/Trade tales/1.jpg",
-    tools: ["Figma", "Illustrator"],
-    images: Array.from({length: 9}, (_, i) => `/ASSETS/Graphics/Trade tales/${i+1}.jpg`),
-    role: "UI / Brand Designer",
-    client: "Trade Tales",
-    color: "oklch(0.70 0.15 300)",
-  },
-  {
-    id: "06",
-    title: "POSTERS & ART",
-    subtitle: "Graphic Design",
-    category: "GRAPHICS · POSTERS",
-    year: "2026",
-    description: "A collection of experimental posters and graphic design artworks.",
-    thumbnail: "/ASSETS/Graphics/POSTERS/1.jpg",
-    tools: ["Photoshop", "Illustrator"],
-    images: [
-      "/ASSETS/Graphics/POSTERS/1.jpg",
-      "/ASSETS/Graphics/POSTERS/2.png",
-      "/ASSETS/Graphics/POSTERS/Circadian triumph.jpg",
-      "/ASSETS/Graphics/POSTERS/DEADSjpg.jpg"
-    ],
-    role: "Graphic Designer",
-    color: "oklch(0.60 0.20 30)",
-  },
-  {
-    id: "07",
-    title: "CAR & BIKE EDITS",
+    timecode: "00:02:35",
+    title: "Car & Bike Edits",
     subtitle: "Automotive Montages",
     category: "VIDEO · AUTOMOTIVE",
+    meta: "AUTOMOTIVE REEL · 9:16 · 2026",
     year: "2026",
+    shortDesc: "High-energy automotive reels & speed-ramp cuts.",
     description: "High-energy automotive edits featuring dynamic cuts, speed ramps, and engaging sound design.",
     thumbnail: "",
     videoUrls: [
+      "/ASSETS/Videos/Car x bike edits/TRIUMPH.mp4",
+      "/ASSETS/Videos/Car x bike edits/HYCROSS.mp4",
       "/ASSETS/Videos/Car x bike edits/caredit.mp4",
       "/ASSETS/Videos/Car x bike edits/big dawgs x karan ahuja 2.mp4",
       "/ASSETS/Videos/Car x bike edits/cardelivery.mp4",
@@ -142,20 +100,28 @@ const projects: Project[] = [
       "/ASSETS/Videos/Car x bike edits/devang_s aprilia.mp4",
       "/ASSETS/Videos/Car x bike edits/rs 457.mp4"
     ],
-    tools: ["Premiere Pro", "After Effects"],
+    tools: ["Automotive Reel", "Speed Ramps", "Sound Design"],
     images: [],
     role: "Video Editor",
     color: "oklch(0.72 0.16 40)",
+    featured: true,
+    problem: "Raw delivery and rolling footage needed adrenaline, pacing, and beat-synced impact.",
+    whatIDid: "Cut tight rhythmic sequences with custom speed ramps, SFX risers, and moody color grades.",
+    result: "High-retention reels built for automotive enthusiasts and dealership launches.",
   },
   {
-    id: "08",
-    title: "COMMERCIAL EDITS",
+    id: "04",
+    timecode: "00:03:20",
+    title: "Commercial Edits",
     subtitle: "Brand & Promo Films",
     category: "VIDEO · BRAND CONTENT",
+    meta: "BRAND REEL · 9:16 · 2026",
     year: "2026",
+    shortDesc: "Hospitality, fitness & retail promo reels.",
     description: "A collection of cinematic brand films capturing the essence of various brands and businesses.",
     thumbnail: "",
     videoUrls: [
+      "/ASSETS/Videos/EDITS/BAYWATCH RESSORT.mp4",
       "/ASSETS/Videos/EDITS/appa filter coffee.mp4",
       "/ASSETS/Videos/EDITS/360 Kitchen and Food.mp4",
       "/ASSETS/Videos/EDITS/360 Revolving Restaurant.mp4",
@@ -167,43 +133,58 @@ const projects: Project[] = [
       "/ASSETS/Videos/EDITS/Shredded Fitness (Gym Reel 1).mp4",
       "/ASSETS/Videos/EDITS/Utsav Clothing.mp4"
     ],
-    tools: ["Premiere Pro"],
+    tools: ["Brand Film", "Color Grade", "Sound Design"],
     images: [],
     role: "Video Editor",
     color: "oklch(0.72 0.16 40)",
+    problem: "Local hospitality and lifestyle brands needed scroll-stopping vertical stories.",
+    whatIDid: "Structured 3-second hooks, tactile Foley sound design, and crisp color grading.",
+    result: "Delivered campaign-ready reels tailored for Instagram & Meta conversion.",
   },
   {
-    id: "09",
-    title: "MOTION DESIGN",
+    id: "05",
+    timecode: "00:04:15",
+    title: "Motion Design",
     subtitle: "Visual Experiments",
     category: "MOTION · GRAPHICS",
+    meta: "MOTION GRAPHICS · 16:9 · 2026",
     year: "2026",
+    shortDesc: "After Effects motion systems & visual loops.",
     description: "Motion graphics and visual design experiments exploring movement and form.",
     thumbnail: "",
     videoUrls: [
       "/ASSETS/Videos/Motion design/motiondesign.mp4",
       "/ASSETS/Videos/Motion design/MotionG.mp4"
     ],
-    tools: ["After Effects"],
+    tools: ["Motion Graphics", "After Effects", "Compositing"],
     images: [],
     role: "Motion Designer",
     color: "oklch(0.60 0.20 30)",
+    problem: "Static brand assets needed fluid kinetic behavior for title sequences and promos.",
+    whatIDid: "Animated custom keyframes, easing curves, and layered compositing in After Effects.",
+    result: "Smooth, broadcast-ready motion graphics adaptable across aspect ratios.",
   },
   {
-    id: "10",
-    title: "KINETIC TYPOGRAPHY",
+    id: "06",
+    timecode: "00:05:10",
+    title: "Kinetic Typography",
     subtitle: "Motion Experiment",
     category: "MOTION · TYPOGRAPHY",
+    meta: "KINETIC TYPE · 16:9 · 2026",
     year: "2026",
+    shortDesc: "Rhythmic type animation & audio-synced motion.",
     description: "An experimental kinetic typography piece exploring rhythm, interruption and the energy of words in motion.",
     thumbnail: "",
     videoUrls: [
       "/ASSETS/Videos/Typography/typography.mp4"
     ],
-    tools: ["After Effects"],
+    tools: ["Kinetic Type", "After Effects", "Audio Sync"],
     images: [],
     role: "Motion Designer",
     color: "oklch(0.60 0.20 30)",
+    problem: "Conveying spoken cadence and emotional emphasis purely through moving letterforms.",
+    whatIDid: "Choreographed scale, tracking, and hard-cut transitions locked to audio transients.",
+    result: "A punchy typographic study demonstrating precision timing and visual rhythm.",
   }
 ];
 
@@ -302,104 +283,254 @@ function AnimatedCounter({ target, suffix = "" }: { target: number; suffix?: str
   return <span ref={ref}>{count}{suffix}</span>;
 }
 
+/* ─── Editorial Project Card ─── */
+
+function ProjectCard({ project, onClick, isModalOpen = false }: { project: Project; onClick: () => void; isModalOpen?: boolean }) {
+  const isVideo = Boolean(project.videoUrls?.length);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !isVideo) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { rootMargin: "150px 0px", threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isVideo]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !isVideo) return;
+
+    if (inView && !isModalOpen) {
+      el.muted = true;
+      el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  }, [inView, isModalOpen, isVideo]);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group block w-full border-t border-border pt-4 text-left transition-colors hover:border-foreground/40"
+    >
+      {/* Top header row: timecode + title | metadata */}
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex items-baseline gap-3">
+          <span className="font-mono text-xs tracking-wider text-muted-foreground">
+            {project.timecode}
+          </span>
+          <h3 className="font-display text-lg font-bold tracking-tight text-foreground md:text-xl">
+            {project.title}
+          </h3>
+        </div>
+        <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+          {project.meta}
+        </span>
+      </div>
+
+      {/* Media frame */}
+      <div className="relative aspect-video w-full overflow-hidden border border-border bg-black">
+        {isVideo ? (
+          <video
+            ref={videoRef}
+            src={inView ? encodeURI(project.videoUrls?.[0] ?? "") : undefined}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover grayscale transition-all duration-500 group-hover:scale-[1.02] group-hover:grayscale-0"
+          />
+        ) : (
+          <img
+            src={project.thumbnail}
+            alt={project.title}
+            loading="lazy"
+            className="h-full w-full object-cover grayscale transition-all duration-500 group-hover:scale-[1.02] group-hover:grayscale-0"
+          />
+        )}
+
+        {/* Top-left case study badge */}
+        <div className="pointer-events-none absolute left-3 top-3 border border-white/15 bg-black/85 px-2.5 py-1 font-mono text-[11px] uppercase tracking-widest text-white backdrop-blur-sm">
+          {project.id} / CASE STUDY
+        </div>
+      </div>
+
+      {/* Bottom footer row: short description | VIEW RESULT -> */}
+      <div className="mt-3 flex items-center justify-between gap-4">
+        <p className="truncate text-sm text-muted-foreground">
+          {project.shortDesc}
+        </p>
+        <span className="shrink-0 font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors group-hover:text-primary">
+          VIEW RESULT →
+        </span>
+      </div>
+    </button>
+  );
+}
+
 /* ─── Project Viewer Modal ─── */
 
 function ProjectViewer({ project, onClose }: { project: Project; onClose: () => void }) {
+  const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+  const modalVideoRef = useRef<HTMLVideoElement>(null);
+  const mediaList = project.videoUrls?.length ? project.videoUrls : project.images;
+  const isVideo = Boolean(project.videoUrls?.length);
+
+  useEffect(() => {
+    setActiveMediaIndex(0);
+  }, [project.id]);
+
+  useEffect(() => {
+    document.querySelectorAll("video").forEach((v) => {
+      if (v !== modalVideoRef.current) v.pause();
+    });
+  }, [project.id, activeMediaIndex]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
     <motion.div
-      className="fixed inset-0 z-[100] overflow-y-auto bg-black/50 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm md:p-8"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.4 }}
+      transition={{ duration: 0.25 }}
+      onClick={onClose}
     >
       <motion.div
-        initial={{ y: 60, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 60, opacity: 0 }}
-        transition={{ duration: 0.5, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto border border-border bg-card text-card-foreground shadow-2xl"
+        initial={{ y: 24, opacity: 0, scale: 0.98 }}
+        animate={{ y: 0, opacity: 1, scale: 1 }}
+        exit={{ y: 24, opacity: 0, scale: 0.98 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* header bar */}
-        <div className="sticky top-0 z-10 flex items-center justify-between glass px-6 py-4 md:px-12">
-          <div className="flex items-center gap-4">
-            <span className="archive-label text-primary">{project.id}</span>
-            <span className="h-4 w-px bg-border" />
-            <span className="archive-label">{project.title}</span>
-          </div>
+        {/* Top bar */}
+        <div className="flex items-center justify-between border-b border-border px-5 py-3.5 md:px-7">
+          <span className="font-mono text-xs tracking-widest text-muted-foreground">
+            TC {project.timecode}
+          </span>
           <button
+            type="button"
             onClick={onClose}
-            className="group flex size-10 items-center justify-center rounded-full border border-border bg-surface transition-all hover:border-primary hover:bg-primary hover:text-primary-foreground"
+            className="border border-border bg-background px-3 py-1 font-mono text-xs uppercase tracking-widest text-foreground transition-colors hover:border-primary hover:text-primary"
             aria-label="Close project"
           >
-            <X className="size-4 transition-transform group-hover:rotate-90" />
+            CLOSE [ESC]
           </button>
         </div>
 
-        {/* content */}
-        <div className="mx-auto max-w-7xl px-6 py-12 md:px-12 md:py-20">
-          {/* hero info */}
-          <div className="mb-16 grid gap-8 md:grid-cols-2 md:items-end">
-            <div>
-              <p className="archive-label text-primary mb-4">{project.category}</p>
-              <h2 className="font-display text-6xl font-extrabold leading-[0.9] md:text-8xl">{project.title}</h2>
-              {project.client && (
-                <p className="mt-4 text-xl text-muted-foreground">for {project.client}</p>
-              )}
-            </div>
-            <div className="md:text-right">
-              <p className="text-lg text-muted-foreground max-w-lg md:ml-auto">{project.description}</p>
-            </div>
+        <div className="p-5 md:p-7">
+          {/* Main media frame */}
+          <div className="relative aspect-video w-full overflow-hidden border border-border bg-black">
+            {isVideo ? (
+              <video
+                ref={modalVideoRef}
+                key={mediaList[activeMediaIndex]}
+                src={encodeURI(mediaList[activeMediaIndex] ?? "")}
+                controls
+                autoPlay
+                playsInline
+                preload="auto"
+                className="h-full w-full object-contain bg-black"
+              />
+            ) : (
+              <img
+                key={mediaList[activeMediaIndex]}
+                src={mediaList[activeMediaIndex]}
+                alt={`${project.title} — ${activeMediaIndex + 1}`}
+                className="h-full w-full object-contain bg-black"
+              />
+            )}
           </div>
 
-          {/* media */}
-          {project.videoUrls ? (
-            <div className="columns-1 gap-6 md:columns-2 lg:columns-3">
-              {project.videoUrls.map((vid, i) => (
-                <motion.div
-                  key={i}
-                  className="mb-6 overflow-hidden rounded-2xl bg-black shadow-2xl"
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.08, duration: 0.6 }}
+          {/* Optional clip / frame switcher when project has multiple assets */}
+          {mediaList.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="mr-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+                {isVideo ? "CLIPS:" : "FRAMES:"}
+              </span>
+              {mediaList.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveMediaIndex(idx)}
+                  className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-widest transition-colors ${
+                    idx === activeMediaIndex
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                  }`}
                 >
-                  <video
-                    src={vid}
-                    controls
-                    preload="metadata"
-                    playsInline
-                    className="w-full h-auto"
-                    onPlay={(e) => {
-                      const videos = document.querySelectorAll("video");
-                      videos.forEach((video) => {
-                        if (video !== e.target) {
-                          video.pause();
-                        }
-                      });
-                    }}
-                  />
-                </motion.div>
-              ))}
-            </div>
-          ) : (
-            <div className="columns-1 gap-6 md:columns-2">
-              {project.images.map((img, i) => (
-                <motion.div
-                  key={i}
-                  className="mb-6 overflow-hidden rounded-2xl"
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.08, duration: 0.6 }}
-                >
-                  <img
-                    src={img}
-                    alt={`${project.title} — ${i + 1}`}
-                    className="w-full object-cover transition-transform duration-700 hover:scale-[1.02]"
-                    loading="lazy"
-                  />
-                </motion.div>
+                  {String(idx + 1).padStart(2, "0")}
+                </button>
               ))}
             </div>
           )}
+
+          {/* Title, meta & tool tags */}
+          <div className="mt-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div>
+              <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
+                {project.title}
+              </h2>
+              <p className="mt-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                {project.meta}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {project.tools.map((tool) => (
+                <span
+                  key={tool}
+                  className="border border-border bg-background px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground"
+                >
+                  {tool}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* 3-column case study breakdown */}
+          <div className="mt-6 grid gap-6 border-t border-border pt-6 md:grid-cols-3">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+                01 / PROBLEM
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-foreground/90">
+                {project.problem}
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+                02 / WHAT I DID
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-foreground/90">
+                {project.whatIDid}
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+                03 / RESULT
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-foreground/90">
+                {project.result}
+              </p>
+            </div>
+          </div>
         </div>
       </motion.div>
     </motion.div>
@@ -412,30 +543,99 @@ function ProjectViewer({ project, onClose }: { project: Project; onClose: () => 
 function Index() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
+  const [projects, setProjects] = useState<Project[]>(defaultProjects);
+  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [inquirySubmitted, setInquirySubmitted] = useState(false);
+  const [inquiryForm, setInquiryForm] = useState({
+    name: "",
+    brand: "",
+    contact: "",
+    projectType: "Video Editing",
+    notes: "",
+  });
   const [heroIndex, setHeroIndex] = useState(0);
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll();
   const headerBg = useTransform(scrollYProgress, [0, 0.05], [0, 1]);
 
   useEffect(() => {
+    const stored = loadStoredProjects(defaultProjects);
+    setProjects(stored);
+    hydrateProjectMedia(stored).then(setProjects).catch(() => {});
+    setClients(loadClients());
+  }, []);
+
+  useEffect(() => {
     const timer = setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % 4); // show first 4 projects
-    }, 3500);
+      setHeroIndex((prev) => prev + 1);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
   // Lock body scroll on modal open
   useEffect(() => {
-    document.body.style.overflow = activeProject ? "hidden" : "";
+    document.body.style.overflow = activeProject || vaultOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [activeProject]);
+  }, [activeProject, vaultOpen]);
+
+  const handleSaveProjects = (next: Project[]) => {
+    setProjects(next);
+    saveStoredProjects(next);
+  };
+
+  const handleResetProjects = () => {
+    resetStoredProjects();
+    setProjects(defaultProjects);
+  };
+
+  const handleSaveClients = (next: ClientRecord[]) => {
+    setClients(next);
+    saveClients(next);
+  };
+
+  const handleInquirySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inquiryForm.name.trim()) return;
+    const isEmail = inquiryForm.contact.includes("@");
+    const newClient: ClientRecord = {
+      id: `cl_${Date.now()}`,
+      name: inquiryForm.name.trim(),
+      brand: inquiryForm.brand.trim(),
+      email: isEmail ? inquiryForm.contact.trim() : "",
+      phone: !isEmail ? inquiryForm.contact.trim() : "",
+      projectType: inquiryForm.projectType,
+      budget: "",
+      status: "Lead",
+      notes: inquiryForm.notes.trim(),
+      createdAt: new Date().toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+    };
+    handleSaveClients([newClient, ...clients]);
+    setInquiryForm({ name: "", brand: "", contact: "", projectType: "Video Editing", notes: "" });
+    setInquirySubmitted(true);
+    setTimeout(() => setInquirySubmitted(false), 4000);
+  };
 
   const nav = [
-    { label: "Work", href: "#work" },
-    { label: "Services", href: "#services" },
+    { label: "Selected Work", href: "#work" },
+    { label: "Videos", href: "#all-projects" },
     { label: "About", href: "#about" },
     { label: "Contact", href: "#contact" },
   ];
+
+  const selectedProjects = projects.filter((p) => p.featured).slice(0, 2);
+  const videoProjects = projects.filter((p) => Boolean(p.videoUrls?.length));
+  const heroProjects = projects.filter((p) => {
+    const firstClip = p.videoUrls?.[0] ?? "";
+    const isAi = p.category.toUpperCase().includes("AI") || firstClip.toUpperCase().includes("AI VIDEOS");
+    const isHycross = firstClip.toUpperCase().includes("HYCROSS");
+    return Boolean(firstClip) && !isAi && !isHycross;
+  });
+  const activeHeroProject = heroProjects[heroIndex % Math.max(heroProjects.length, 1)] ?? projects[0];
 
 
 
@@ -600,15 +800,19 @@ function Index() {
           >
             <div className="relative overflow-hidden rounded-3xl shadow-2xl shadow-black/30 bg-black" style={{ animation: "float 6s ease-in-out infinite" }}>
               <AnimatePresence mode="wait">
-                <motion.img 
-                  key={heroIndex}
-                  src={projects[heroIndex].thumbnail || projects[heroIndex].videoUrls?.[0]} 
-                  alt={projects[heroIndex].title} 
+                <motion.video
+                  key={activeHeroProject?.id}
+                  src={encodeURI(activeHeroProject?.videoUrls?.[0] ?? "")}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.8 }}
-                  className="w-full object-cover aspect-[3/4]" 
+                  className="w-full object-cover aspect-[3/4]"
                 />
               </AnimatePresence>
               <div className="absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10 pointer-events-none" />
@@ -624,7 +828,7 @@ function Index() {
                 transition={{ duration: 0.5 }}
               >
                 <p className="archive-label text-primary">Recent Projects</p>
-                <p className="mt-1 text-sm font-semibold truncate">{projects[heroIndex].title}</p>
+                <p className="mt-1 text-sm font-semibold truncate">{activeHeroProject?.title}</p>
               </motion.div>
             </AnimatePresence>
           </motion.div>
@@ -663,161 +867,65 @@ function Index() {
           </div>
         </div>
 
-        {/* ━━━ SECTION 1: VIDEO WORK ━━━ */}
+        {/* ━━━ SECTION 1: SELECTED WORK SHOWCASE (1-2 PROJECTS) ━━━ */}
         <section id="work" className="px-6 py-28 md:px-12 md:py-40">
           <div className="mx-auto max-w-[1600px]">
             <Reveal>
-              <div className="mb-20 grid gap-6 md:grid-cols-2 md:items-end">
+              <div className="mb-16 grid gap-6 md:grid-cols-2 md:items-end">
                 <div>
-                  <p className="archive-label text-primary mb-4">01 / Video Work</p>
+                  <p className="archive-label text-primary mb-4">01 / Selected Work</p>
                   <h2 className="font-display text-5xl font-extrabold leading-[0.95] md:text-7xl">
-                    Motion is<br />
-                    <span className="text-gradient">everything.</span>
+                    Selected<br />
+                    <span className="text-gradient">showcase.</span>
                   </h2>
                 </div>
-                <p className="text-lg text-muted-foreground max-w-md md:ml-auto md:text-right">
-                  Brand films, reels and motion experiments — shot, edited and crafted to move people.
-                </p>
+                <div className="md:ml-auto md:text-right">
+                  <p className="text-lg text-muted-foreground max-w-md md:ml-auto">
+                    Two flagship case studies across video direction and visual identity.
+                  </p>
+                  <a
+                    href="#all-projects"
+                    className="mt-4 inline-block font-mono text-xs uppercase tracking-widest text-primary hover:underline"
+                  >
+                    BROWSE ALL PROJECTS ↓
+                  </a>
+                </div>
               </div>
             </Reveal>
 
-            {/* video cards */}
-            <div className="grid gap-8 md:grid-cols-2">
-              {projects.filter((p) => p.videoUrls).map((project, i) => (
-                <Reveal key={project.id} delay={i * 0.1}>
-                  <button
-                    onClick={() => setActiveProject(project)}
-                    className="group relative block w-full overflow-hidden rounded-2xl text-left"
-                  >
-                    <div className="relative aspect-video overflow-hidden rounded-2xl bg-black">
-                      <video
-                        src={project.videoUrls?.[0]}
-                        muted
-                        loop
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover opacity-70 transition-all duration-700 group-hover:opacity-100 group-hover:scale-[1.03]"
-                        onMouseEnter={(e) => (e.target as HTMLVideoElement).play()}
-                        onMouseLeave={(e) => { const v = e.target as HTMLVideoElement; v.pause(); v.currentTime = 0; }}
-                      />
-                      {/* play circle */}
-                      <div className="absolute inset-0 flex items-center justify-center transition-opacity group-hover:opacity-0 duration-500">
-                        <div className="flex size-20 items-center justify-center rounded-full bg-white/10 backdrop-blur-xl border border-white/20 transition-transform group-hover:scale-110">
-                          <Play className="size-7 text-white fill-white ml-0.5" />
-                        </div>
-                      </div>
-                      {/* bottom caption */}
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-8">
-                        <p className="archive-label text-primary/80">{project.category}</p>
-                        <h3 className="mt-2 font-display text-3xl font-bold text-white md:text-4xl">{project.title}</h3>
-                        <p className="text-sm text-white/50 mt-1">{project.subtitle}</p>
-                      </div>
-                    </div>
-                    {/* bottom bar */}
-                    <div className="mt-4 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="text-xl font-display font-extrabold text-muted-foreground/30">{project.id}</span>
-                        {project.client && (
-                          <>
-                            <span className="h-4 w-px bg-border" />
-                            <span className="text-sm text-muted-foreground">{project.client}</span>
-                          </>
-                        )}
-                      </div>
-                      <div className="flex gap-2">
-                        {project.tools.slice(0, 3).map((tool) => (
-                          <span key={tool} className="rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground border border-border">
-                            {tool}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </button>
+            {/* 2 featured projects */}
+            <div className="grid gap-x-8 gap-y-14 md:grid-cols-2">
+              {selectedProjects.map((project, i) => (
+                <Reveal key={project.id} delay={i * 0.08}>
+                  <ProjectCard project={project} isModalOpen={Boolean(activeProject)} onClick={() => setActiveProject(project)} />
                 </Reveal>
               ))}
             </div>
           </div>
         </section>
 
-        {/* ━━━ SECTION 2: PHOTOGRAPHY & DESIGN ━━━ */}
-        <section className="px-6 py-28 md:px-12 md:py-40">
+        {/* ━━━ SECTION 2: ALL VIDEOS ━━━ */}
+        <section id="all-projects" className="px-6 py-28 md:px-12 md:py-40">
           <div className="mx-auto max-w-[1600px]">
             <Reveal>
-              <div className="mb-20 grid gap-6 md:grid-cols-2 md:items-end">
+              <div className="mb-16 grid gap-6 md:grid-cols-2 md:items-end">
                 <div>
-                  <p className="archive-label text-primary mb-4">02 / Photography & Design</p>
+                  <p className="archive-label text-primary mb-4">02 / All Videos</p>
                   <h2 className="font-display text-5xl font-extrabold leading-[0.95] md:text-7xl">
-                    Visuals that<br />
-                    <span className="text-gradient">speak volumes.</span>
+                    Video &<br />
+                    <span className="text-gradient">motion.</span>
                   </h2>
                 </div>
                 <p className="text-lg text-muted-foreground max-w-md md:ml-auto md:text-right">
-                  Product photography, brand identities, social media design and creative direction — each project crafted to stand out.
+                  Automotive reels, commercial brand films, motion graphics, and kinetic typography.
                 </p>
               </div>
             </Reveal>
 
-            {/* photo/design project grid */}
-            <div className="grid gap-8 md:grid-cols-2">
-              {projects.filter((p) => !p.videoUrls).map((project, i) => (
-                <Reveal key={project.id} delay={i * 0.08}>
-                  <motion.button
-                    onClick={() => setActiveProject(project)}
-                    className="group relative block w-full overflow-hidden rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 text-left transition-all duration-500 hover:shadow-2xl hover:bg-black/60"
-                    whileHover="hover"
-                  >
-                    {/* image */}
-                    <div className="relative aspect-[4/3] overflow-hidden rounded-t-2xl">
-                      <motion.img
-                        src={project.thumbnail}
-                        alt={project.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                        variants={{ hover: { scale: 1.06 } }}
-                        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                      />
-                      {/* overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-60 transition-opacity duration-500 group-hover:opacity-80" />
-
-                      {/* bottom info on image */}
-                      <div className="absolute inset-x-0 bottom-0 p-6 md:p-8">
-                        <div className="flex items-end justify-between">
-                          <div>
-                            <p className="archive-label text-primary/90 mb-2">{project.category}</p>
-                            <h3 className="font-display text-2xl font-bold text-white md:text-3xl">{project.title}</h3>
-                            <p className="text-sm text-white/60 mt-1">{project.subtitle}</p>
-                          </div>
-                          <motion.div
-                            className="flex size-12 items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white"
-                            variants={{ hover: { scale: 1.15, backgroundColor: "oklch(0.78 0.18 65)" } }}
-                            transition={{ duration: 0.3 }}
-                          >
-                            <ArrowUpRight className="size-5" />
-                          </motion.div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* bottom bar */}
-                    <div className="flex items-center justify-between px-6 py-4 md:px-8">
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl font-display font-extrabold text-muted-foreground/30">{project.id}</span>
-                        {project.client && (
-                          <>
-                            <span className="h-4 w-px bg-border" />
-                            <span className="text-sm text-muted-foreground">{project.client}</span>
-                          </>
-                        )}
-                      </div>
-                      <div className="flex gap-2">
-                        {project.tools.slice(0, 3).map((tool) => (
-                          <span key={tool} className="rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground border border-border">
-                            {tool}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </motion.button>
+            <div className="grid gap-x-8 gap-y-14 md:grid-cols-2">
+              {videoProjects.map((project, i) => (
+                <Reveal key={project.id} delay={i * 0.06}>
+                  <ProjectCard project={project} isModalOpen={Boolean(activeProject)} onClick={() => setActiveProject(project)} />
                 </Reveal>
               ))}
             </div>
@@ -1041,6 +1149,73 @@ function Index() {
               </div>
             </Reveal>
 
+            {/* Quick Project Brief Form -> Saves to Owner Vault */}
+            <Reveal delay={0.3}>
+              <form
+                onSubmit={handleInquirySubmit}
+                className="mx-auto mt-14 max-w-2xl border border-border bg-black/50 p-6 text-left backdrop-blur-md md:p-8"
+              >
+                <div className="mb-5 flex items-center justify-between">
+                  <p className="font-mono text-xs uppercase tracking-widest text-primary">
+                    QUICK PROJECT BRIEF
+                  </p>
+                  {inquirySubmitted && (
+                    <span className="font-mono text-xs text-emerald-400">
+                      BRIEF RECEIVED ✓
+                    </span>
+                  )}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    required
+                    placeholder="Your Name *"
+                    value={inquiryForm.name}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, name: e.target.value })}
+                    className="border border-border bg-background/80 px-3.5 py-2.5 text-sm outline-none focus:border-primary"
+                  />
+                  <input
+                    placeholder="Brand / Company"
+                    value={inquiryForm.brand}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, brand: e.target.value })}
+                    className="border border-border bg-background/80 px-3.5 py-2.5 text-sm outline-none focus:border-primary"
+                  />
+                  <input
+                    required
+                    placeholder="Phone or Email *"
+                    value={inquiryForm.contact}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, contact: e.target.value })}
+                    className="border border-border bg-background/80 px-3.5 py-2.5 text-sm outline-none focus:border-primary"
+                  />
+                  <select
+                    value={inquiryForm.projectType}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, projectType: e.target.value })}
+                    className="border border-border bg-background/80 px-3.5 py-2.5 text-sm outline-none focus:border-primary"
+                  >
+                    <option value="Video Editing">Video Editing</option>
+                    <option value="Real Estate Reel">Real Estate Reel</option>
+                    <option value="Commercial / Brand Film">Commercial / Brand Film</option>
+                    <option value="Car & Bike Edit">Car & Bike Edit</option>
+                    <option value="Motion Graphics">Motion Graphics</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Tell me about your project, timeline, or idea..."
+                  value={inquiryForm.notes}
+                  onChange={(e) => setInquiryForm({ ...inquiryForm, notes: e.target.value })}
+                  className="mt-3 w-full border border-border bg-background/80 px-3.5 py-2.5 text-sm outline-none focus:border-primary"
+                />
+                <div className="mt-4 flex justify-end">
+                  <button
+                    type="submit"
+                    className="border border-primary bg-primary px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-primary-foreground transition-opacity hover:opacity-90"
+                  >
+                    SEND BRIEF →
+                  </button>
+                </div>
+              </form>
+            </Reveal>
+
             {/* social links */}
             <Reveal delay={0.35}>
               <div className="mt-12 flex justify-center gap-4">
@@ -1073,9 +1248,20 @@ function Index() {
           <p className="archive-label text-muted-foreground">
             © 2026 Akash Rajaram · Pune, India
           </p>
-          <p className="archive-label text-muted-foreground/50">
-            Crafted with passion
-          </p>
+          <div className="flex items-center gap-6">
+            <p className="archive-label text-muted-foreground/50">
+              Crafted with passion
+            </p>
+            <button
+              type="button"
+              onClick={() => setVaultOpen(true)}
+              className="inline-flex items-center gap-1.5 border border-border/60 bg-card/60 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+              aria-label="Open Owner Vault"
+            >
+              <Lock className="size-3" />
+              Vault
+            </button>
+          </div>
         </div>
       </footer>
 
@@ -1083,6 +1269,20 @@ function Index() {
       <AnimatePresence>
         {activeProject && (
           <ProjectViewer project={activeProject} onClose={() => setActiveProject(null)} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {vaultOpen && (
+          <OwnerVault
+            open={vaultOpen}
+            onClose={() => setVaultOpen(false)}
+            projects={projects}
+            onSaveProjects={handleSaveProjects}
+            onResetProjects={handleResetProjects}
+            clients={clients}
+            onSaveClients={handleSaveClients}
+          />
         )}
       </AnimatePresence>
 
